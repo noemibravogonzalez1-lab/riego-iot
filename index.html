@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f5c6e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Riego IoT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: instrumento de campo, claro y tranquilo, sin adornos.
+   IDEA: un perfil de suelo visto en corte, como en un pozo de calicata, que se llena de agua.
+   PICTURE: corte de suelo con la franja de humedad, el umbral y el estanque al lado.
+   COLOUR and TYPE: azul agua profundo, verde hoja como acento, tierra cálida; Archivo.
+   LAYOUT: app de una columna con barra de pestañas inferior; dos columnas sobre 900px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f4ef,#0d1517);--card:light-dark(#ffffff,#152124);--ink:light-dark(#14201f,#e8eeec);
+--mut:light-dark(#5b6966,#93a5a1);--line:light-dark(#e2ddd2,#24363a);
+--water:light-dark(#0f5c6e,#4cb3c9);--water2:light-dark(#d5ebef,#123b44);
+--leaf:light-dark(#2f8a3e,#6ccf7a);--soil:light-dark(#8a6a4a,#7a5c40);--soil2:light-dark(#c9b08f,#3c2e22);
+--warn:light-dark(#c2410c,#ff8a5b);--warnbg:light-dark(#fde8dc,#3a1e12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;
+padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(76px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:12px;padding:14px 18px;background:light-dark(#0f5c6e,#0b3f4b);color:#fff}
+header h1{font-size:20px;margin:0;font-weight:800;flex:1;line-height:1.1}
+header small{display:block;font-weight:500;font-size:13px;opacity:.85}
+.pill{font-size:13px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.18);white-space:nowrap}
+.pill i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f5b14c;margin-right:6px}
+.pill.on i{background:#7ee08a}.pill.off i{background:#ff7b7b}
+main{max-width:1100px;margin:0 auto;padding:16px}
+section.view{display:none}section.view.act{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 10px;font-weight:700}
+.muted{color:var(--mut);font-size:14px}
+.alert{display:none;background:var(--warnbg);color:var(--warn);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-weight:700;align-items:center;gap:10px}
+.alert.show{display:flex}.alert span{flex:1}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.profile{position:relative;min-height:300px;padding:0;overflow:hidden}
+.profile svg{position:absolute;inset:0;width:100%;height:100%}
+.big{position:absolute;left:16px;top:12px;z-index:1}
+.big b{font-size:clamp(44px,12vw,64px);line-height:1;font-weight:800;display:block;font-variant-numeric:tabular-nums}
+.big span{font-size:14px;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat label{font-size:13px;color:var(--mut);display:block}
+.stat b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat em{font-style:normal;font-size:13px;color:var(--mut)}
+.ok{color:var(--leaf)}.bad{color:var(--warn)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button,.btn{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--water);color:#fff;border-color:var(--water)}
+button.go{background:var(--leaf);color:#fff;border-color:var(--leaf)}
+button.dan{color:var(--warn)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:84px}.seg button.sel{background:var(--water);color:#fff}
+input,select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+input[type=range]{padding:0;accent-color:var(--water)}
+.field{margin-bottom:12px}.field label{display:block;font-size:14px;font-weight:700;margin-bottom:4px}
+.fig{position:relative;height:260px}.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+ul.log{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}
+ul.log li{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+ul.log time{color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--water2);color:var(--water);justify-self:start}
+.tag.w{background:var(--warnbg);color:var(--warn)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;border:0;border-radius:0;background:none;min-height:60px;font-size:13px;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav button svg{width:22px;height:22px}
+nav button.sel{color:var(--water)}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+.scroll{overflow-x:auto}
+textarea{width:100%;min-height:120px;font:12px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px}
+.demo{font-size:13px;color:var(--mut);margin:-4px 0 12px}
+@media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr)}.profile{min-height:260px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.flow{animation:flow 1.2s linear infinite}@keyframes flow{to{stroke-dashoffset:-16}}
+</style>
+</head>
+<body>
+<header>
+  <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6C24 20 16 29 16 39a16 16 0 0 0 32 0C48 29 40 20 32 6Z" fill="#fff"/><path d="M26 44c0-6 6-8 10-14" stroke="#0f5c6e" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+  <h1>Riego IoT<small id="devName">Sin conectar</small></h1>
+  <span class="pill" id="conn"><i></i><span>Desconectado</span></span>
+</header>
+
+<main>
+  <div class="alert" id="alert" role="alert"><span id="alertTxt"></span><button id="btnSil">Silenciar</button></div>
+
+  <!-- ================= PANEL ================= -->
+  <section class="view act" id="v-panel">
+    <div class="card" id="empty"><h2>Sin datos del equipo todavía</h2><p class="muted">Conecte la app al broker MQTT con el ID de su ESP32, o pruebe la interfaz con datos simulados.</p><div class="row"><button class="pri" id="goCfg">Configurar conexión</button><button id="goDemo">Ver demostración</button></div></div>
+    <p class="demo" id="demoNote" hidden>Modo demostración: los datos son simulados, no provienen de un equipo real.</p>
+    <div class="hero">
+      <div class="card profile" aria-label="Humedad del suelo">
+        <div class="big"><span>Humedad de suelo</span><b id="hsBig">--%</b><span class="muted" id="hsState">Esperando datos</span></div>
+        <svg id="soil" viewBox="0 0 400 300" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="stats">
+        <div class="stat"><label>Temperatura aire</label><b id="tVal">--</b> <em>°C</em></div>
+        <div class="stat"><label>Humedad relativa</label><b id="hrVal">--</b> <em>%</em></div>
+        <div class="stat"><label>Estanque</label><b id="nivVal">--</b></div>
+        <div class="stat"><label>Bomba</label><b id="bVal">--</b></div>
+        <div class="stat"><label>Agua aplicada hoy</label><b id="lVal">--</b> <em>L</em></div>
+        <div class="stat"><label>Modo</label><b id="mVal">--</b></div>
+      </div>
+    </div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Últimas 2 horas</h2><span class="muted" id="lastTs">Sin registros</span></div>
+      <div class="fig" style="height:200px"><canvas id="mini"></canvas></div></div>
+  </section>
+
+  <!-- ================= CONTROL ================= -->
+  <section class="view" id="v-control">
+    <div class="two">
+      <div class="card">
+        <h2>Modo de operación</h2>
+        <div class="seg" role="group" aria-label="Modo"><button id="mAuto">Automático</button><button id="mMan">Manual</button></div>
+        <p class="muted">En automático el equipo riega solo según los umbrales. En manual puede activar la bomba a distancia; la protección de estanque sigue activa.</p>
+        <h2>Riego manual</h2>
+        <div class="field"><label for="segRiego">Duración: <span id="segOut">60</span> s</label><input type="range" id="segRiego" min="10" max="120" step="10" value="60"></div>
+        <div class="row"><button class="go" id="bOn">Regar ahora</button><button id="bOff">Detener bomba</button></div>
+        <p class="muted" id="ctlMsg"></p>
+      </div>
+      <div class="card">
+        <h2>Umbrales de humedad</h2>
+        <div class="field"><label for="uOn">Iniciar riego bajo: <span id="uOnOut">35</span> %</label><input type="range" id="uOn" min="10" max="70" value="35"></div>
+        <div class="field"><label for="uOff">Detener riego sobre: <span id="uOffOut">60</span> %</label><input type="range" id="uOff" min="20" max="90" value="60"></div>
+        <p class="muted">La diferencia mínima (histéresis) es de 5 puntos para evitar encendidos repetidos.</p>
+        <button class="pri" id="saveU">Enviar umbrales</button>
+        <h2 style="margin-top:18px">Parámetros de seguridad</h2>
+        <div class="row">
+          <div class="field" style="flex:1 1 120px"><label for="tMax">Riego máx. (s)</label><input type="number" id="tMax" value="600" min="10" max="1800"></div>
+          <div class="field" style="flex:1 1 120px"><label for="tRep">Reposo (s)</label><input type="number" id="tRep" value="600" min="0" max="7200"></div>
+          <div class="field" style="flex:1 1 120px"><label for="caudal">Caudal (L/min)</label><input type="number" id="caudal" value="1.8" step="0.1" min="0.1"></div>
+        </div>
+        <button id="saveCfg">Enviar parámetros</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= HISTORIAL ================= -->
+  <section class="view" id="v-hist">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Historial</h2>
+        <div class="seg" id="rangeSeg"><button data-h="1">1 h</button><button data-h="24" class="sel">24 h</button><button data-h="168">7 d</button><button data-h="0">Todo</button></div></div>
+      <div class="fig"><canvas id="chart"></canvas></div>
+      <div class="legend"><span><i style="background:var(--water)"></i>Humedad suelo %</span><span><i style="background:#e0892b"></i>Temperatura °C</span><span><i style="background:var(--mut)"></i>Humedad aire %</span><span><i style="background:var(--water2);height:10px"></i>Bomba encendida</span></div>
+    </div>
+    <div class="two">
+      <div class="card"><h2>Resumen del período</h2><div class="scroll"><table id="sumTbl"></table></div></div>
+      <div class="card"><h2>Eventos y alarmas</h2><ul class="log" id="log"></ul></div>
+    </div>
+  </section>
+
+  <!-- ================= AJUSTES / DATOS ================= -->
+  <section class="view" id="v-cfg">
+    <div class="two">
+      <div class="card">
+        <h2>Conexión al equipo</h2>
+        <div class="field"><label for="broker">Broker MQTT (WebSocket seguro)</label><input id="broker" value="wss://broker.hivemq.com:8884/mqtt" autocomplete="off"></div>
+        <div class="field"><label for="dev">ID del equipo</label><input id="dev" value="riego-tecnificado1" autocomplete="off"></div>
+        <div class="row"><button class="pri" id="btnCon">Conectar</button><button id="btnDis">Desconectar</button><button id="btnDemo">Modo demostración</button></div>
+        <p class="muted" id="conMsg">El ID debe coincidir con DEVICE_ID del firmware.</p>
+      </div>
+      <div class="card">
+        <h2>Datos almacenados en este teléfono</h2>
+        <p><b id="nRec">0</b> registros de telemetría · <b id="nEv">0</b> eventos · desde <span id="firstTs">—</span></p>
+        <div class="row"><button id="btnCsv">Descargar CSV</button><button id="btnCopy">Copiar CSV</button><button class="dan" id="btnClear">Borrar datos</button></div>
+        <p class="muted" id="dataMsg">Los datos se guardan localmente (IndexedDB) y siguen disponibles sin conexión.</p>
+        <textarea id="csvBox" hidden readonly aria-label="CSV"></textarea>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-v="panel" class="sel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3C9 8 6 11 6 15a6 6 0 0 0 12 0c0-4-3-7-6-12Z"/></svg>Panel</button>
+  <button data-v="control"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Control</button>
+  <button data-v="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Historial</button>
+  <button data-v="cfg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Datos</button>
+</nav>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const ALARMAS = ['OK','Estanque sin agua: bomba bloqueada','Falla del sensor de humedad de suelo','Falla del sensor DHT11','Se alcanzó el tiempo máximo de riego'];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtT = ts => new Date(ts).toLocaleString('es-CL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const num = (v,d=1) => (v===null||v===undefined||isNaN(v)) ? '--' : Number(v).toFixed(d);
+
+/* ---------------- Almacenamiento local (IndexedDB con respaldo en memoria) ---------------- */
+const mem = {tel:[], ev:[]};
+let db = null;
+function openDb(){ return new Promise(res => {
+  try{ const r = indexedDB.open('riegoiot',1);
+    r.onupgradeneeded = () => { const d=r.result;
+      d.createObjectStore('tel',{autoIncrement:true}).createIndex('ts','ts');
+      d.createObjectStore('ev',{autoIncrement:true}).createIndex('ts','ts'); };
+    r.onsuccess = () => { db=r.result; res(); }; r.onerror = () => res();
+  }catch(e){ res(); } }); }
+function put(store, rec){
+  if(!db){ mem[store].push(rec); return Promise.resolve(); }
+  return new Promise(res => { try{ const tx=db.transaction(store,'readwrite'); tx.objectStore(store).add(rec); tx.oncomplete=res; tx.onerror=res; }catch(e){ mem[store].push(rec); res(); } });
+}
+function getRange(store, from){
+  if(!db) return Promise.resolve(mem[store].filter(r=>r.ts>=from));
+  return new Promise(res => { try{ const out=[]; const idx=db.transaction(store).objectStore(store).index('ts');
+    idx.openCursor(IDBKeyRange.lowerBound(from)).onsuccess = e => { const c=e.target.result; if(c){ out.push(c.value); c.continue(); } else res(out); };
+  }catch(e){ res(mem[store].filter(r=>r.ts>=from)); } });
+}
+function clearAll(){ mem.tel=[]; mem.ev=[]; if(!db) return Promise.resolve();
+  return new Promise(res=>{ const tx=db.transaction(['tel','ev'],'readwrite'); tx.objectStore('tel').clear(); tx.objectStore('ev').clear(); tx.oncomplete=res; tx.onerror=res; }); }
+
+/* ---------------- Estado ---------------- */
+let last = null, client = null, sim = null, devId = 'huerto01', rangeH = 24;
+let prefs = {}; try{ prefs = JSON.parse(localStorage.getItem('riegoiot-cfg')||'{}'); }catch(e){}
+if(prefs.broker) $('broker').value = prefs.broker;
+if(prefs.dev) $('dev').value = prefs.dev;
+devId = $('dev').value.trim()||'huerto01';
+function savePrefs(){ try{ localStorage.setItem('riegoiot-cfg', JSON.stringify({broker:$('broker').value, dev:$('dev').value})); }catch(e){} }
+
+function setConn(state, txt){ const p=$('conn'); p.className='pill '+state; p.querySelector('span').textContent=txt; }
+
+/* ---------------- Recepción de datos ---------------- */
+async function onTelemetry(d){
+  const rec = {ts:Date.now(), dev:devId, hs:d.hs, t:d.t, hr:d.hr, nivel:!!d.nivel, bomba:!!d.bomba, modo:d.modo, alarma:d.alarma|0, litros:d.litros, uOn:d.uOn, uOff:d.uOff, rssi:d.rssi};
+  if(last && last.bomba !== rec.bomba) await put('ev',{ts:rec.ts, dev:devId, tipo:rec.bomba?'riego_inicio':'riego_fin', detalle:rec.bomba?'Bomba encendida':'Bomba apagada'});
+  last = rec; await put('tel', rec); render(); refreshViews();
+}
+async function onEvent(d){ if(d.tipo==='riego_inicio'||d.tipo==='riego_fin') return; await put('ev',{ts:Date.now(), dev:devId, tipo:String(d.tipo||'evento'), detalle:String(d.detalle||'')}); if(view==='hist') drawHist(); }
+
+/* ---------------- Dibujo del perfil de suelo ---------------- */
+function drawSoil(hs, uOn, uOff, bomba, nivel){
+  const s=$('soil'), H=300, top=135, depth=H-top, wet = hs==null?0:Math.max(0,Math.min(100,hs));
+  const wy = top + depth*(1-wet/100);
+  const y = p => top + depth*(1-p/100);
+  let rocks=''; for(let i=0;i<26;i++){ const x=(i*67)%300+8, yy=top+14+((i*37)%170); rocks+=`<ellipse cx="${x}" cy="${yy}" rx="${3+(i%3)}" ry="${2+(i%2)}" fill="var(--soil)" opacity=".35"/>`; }
+  const tankH = nivel ? 70 : 12;
+  s.innerHTML = `
+  <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--water)" stop-opacity=".55"/><stop offset="1" stop-color="var(--water)" stop-opacity=".85"/></linearGradient></defs>
+  <rect x="0" y="${top}" width="320" height="${depth}" fill="var(--soil2)"/>
+  <rect x="0" y="${wy}" width="320" height="${H-wy}" fill="url(#wg)" style="transition:all .8s"/>
+  ${rocks}
+  <path d="M250 ${top} q4 -26 0 -52 M250 ${top-30} q-22 -10 -30 -32 q24 2 30 32 M251 ${top-42} q20 -16 36 -16 q-10 20 -36 16" fill="var(--leaf)" stroke="var(--leaf)" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M250 ${top} q-6 30 4 60 M250 ${top+10} q14 24 30 30" stroke="var(--soil)" stroke-width="2" fill="none" opacity=".7"/>
+  <line x1="0" x2="320" y1="${y(uOn)}" y2="${y(uOn)}" stroke="var(--warn)" stroke-dasharray="6 5" stroke-width="2"/>
+  <text x="314" y="${y(uOn)-6}" text-anchor="end" font-size="13" fill="var(--warn)" font-weight="700">inicio ${uOn}%</text>
+  <line x1="0" x2="320" y1="${y(uOff)}" y2="${y(uOff)}" stroke="var(--leaf)" stroke-dasharray="6 5" stroke-width="2"/>
+  <text x="314" y="${y(uOff)-6}" text-anchor="end" font-size="13" fill="var(--leaf)" font-weight="700">fin ${uOff}%</text>
+  <rect x="340" y="150" width="46" height="130" rx="8" fill="none" stroke="var(--mut)" stroke-width="3"/>
+  <rect x="343" y="${277-tankH*1.77}" width="40" height="${tankH*1.77}" rx="5" fill="${nivel?'var(--water)':'var(--warn)'}" opacity=".8"/>
+  <text x="363" y="142" text-anchor="middle" font-size="12" fill="var(--mut)" font-weight="700">estanque</text>
+  <path d="M363 150 V40 H215" fill="none" stroke="var(--mut)" stroke-width="4"/>
+  ${bomba?`<path class="flow" d="M363 150 V40 H215" fill="none" stroke="var(--water)" stroke-width="4" stroke-dasharray="8 8"/><path d="M215 40 v12" stroke="var(--water)" stroke-width="3"/><circle cx="215" cy="64" r="3" fill="var(--water)"/><circle cx="212" cy="78" r="2.5" fill="var(--water)"/><circle cx="217" cy="92" r="2.5" fill="var(--water)"/>`:''}`;
+}
+
+/* ---------------- Render del panel ---------------- */
+function render(){
+  $('empty').hidden = !!last;
+  if(!last) return;
+  const d=last;
+  $('hsBig').textContent = d.hs==null ? '--%' : Math.round(d.hs)+'%';
+  $('hsState').textContent = d.hs==null ? 'Sensor sin lectura' : d.hs < (d.uOn??35) ? 'Suelo seco' : d.hs >= (d.uOff??60) ? 'Suelo a capacidad' : 'Humedad adecuada';
+  $('tVal').textContent = num(d.t); $('hrVal').textContent = num(d.hr,0);
+  $('nivVal').textContent = d.nivel ? 'Con agua' : 'Bajo'; $('nivVal').className = d.nivel?'ok':'bad';
+  $('bVal').textContent = d.bomba ? 'Regando' : 'Apagada'; $('bVal').className = d.bomba?'ok':'';
+  $('lVal').textContent = num(d.litros,1);
+  $('mVal').textContent = d.modo==='manual' ? 'Manual' : 'Auto';
+  $('lastTs').textContent = 'Último dato '+new Date(d.ts).toLocaleTimeString('es-CL');
+  drawSoil(d.hs, d.uOn??35, d.uOff??60, d.bomba, d.nivel);
+  $('alert').classList.toggle('show', d.alarma>0); $('alertTxt').textContent = ALARMAS[d.alarma] || 'Alarma';
+  $('mAuto').classList.toggle('sel', d.modo!=='manual'); $('mMan').classList.toggle('sel', d.modo==='manual');
+  $('bOn').disabled = d.modo!=='manual' || !d.nivel; $('bOff').disabled = d.modo!=='manual';
+}
+
+/* ---------------- Gráficos (canvas) ---------------- */
+const probe=document.createElement('span'); probe.hidden=true; document.body.appendChild(probe);
+function colorOf(v){ probe.style.color='var('+v+')'; return getComputedStyle(probe).color; }
+function plot(cv, rows, opts={}){
+  const r=cv.getBoundingClientRect(), dpr=window.devicePixelRatio||1, W=r.width, H=r.height;
+  if(!W||!H) return; cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.scale(dpr,dpr);
+  const C=colorOf;
+  g.clearRect(0,0,W,H); g.font='12px Archivo,system-ui'; g.fillStyle=C('--mut');
+  const L=34, R=10, T=8, B=22, pw=W-L-R, ph=H-T-B;
+  if(rows.length<2){ g.fillText('Aún no hay datos suficientes en este período.', L, T+ph/2); return; }
+  const t0=rows[0].ts, t1=rows[rows.length-1].ts||t0+1, X=t=>L+(t-t0)/(t1-t0||1)*pw, Y=v=>T+ph*(1-v/100);
+  // bomba encendida
+  g.fillStyle=C('--water2'); for(let i=1;i<rows.length;i++) if(rows[i-1].bomba) g.fillRect(X(rows[i-1].ts),T,Math.max(1,X(rows[i].ts)-X(rows[i-1].ts)),ph);
+  g.strokeStyle=C('--line'); g.fillStyle=C('--mut'); g.lineWidth=1;
+  for(const v of [0,25,50,75,100]){ g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(W-R,Y(v)); g.stroke(); g.fillText(v, 4, Y(v)+4); }
+  const ticks = W<520 ? 2 : 4; g.textAlign='center';
+  for(let i=0;i<=ticks;i++){ const t=t0+(t1-t0)*i/ticks; const d=new Date(t);
+    g.fillText((t1-t0)>36e5*30 ? d.toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit'}) : d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'}), Math.min(Math.max(X(t),L+16),W-R-16), H-6); }
+  g.textAlign='left';
+  const line=(key,col,w)=>{ g.strokeStyle=col; g.lineWidth=w; g.beginPath(); let pen=false;
+    for(const p of rows){ const v=p[key]; if(v==null||isNaN(v)){pen=false;continue;} pen?g.lineTo(X(p.ts),Y(v)):g.moveTo(X(p.ts),Y(v)); pen=true; } g.stroke(); };
+  if(!opts.only){ line('hr',C('--mut'),1.2); line('t','#e0892b',1.6); }
+  line('hs',C('--water'),2.4);
+  const u=rows[rows.length-1]; if(u.uOn!=null){ g.setLineDash([5,4]); g.strokeStyle=C('--warn'); g.lineWidth=1; g.beginPath(); g.moveTo(L,Y(u.uOn)); g.lineTo(W-R,Y(u.uOn)); g.stroke(); g.setLineDash([]); }
+}
+function thin(rows, max=900){ if(rows.length<=max) return rows; const k=Math.ceil(rows.length/max); return rows.filter((_,i)=>i%k===0||i===rows.length-1); }
+
+async function drawMini(){ const rows=(await getRange('tel', Date.now()-2*36e5)).filter(r=>r.dev===devId); plot($('mini'), thin(rows), {only:true}); }
+async function drawHist(){
+  const from = rangeH ? Date.now()-rangeH*36e5 : 0;
+  const rows = (await getRange('tel', from)).filter(r=>r.dev===devId); plot($('chart'), thin(rows));
+  // Resumen
+  const hs=rows.map(r=>r.hs).filter(v=>v!=null), ts=rows.map(r=>r.t).filter(v=>v!=null), hr=rows.map(r=>r.hr).filter(v=>v!=null);
+  const st=a=>a.length?[Math.min(...a),a.reduce((x,y)=>x+y,0)/a.length,Math.max(...a)]:[NaN,NaN,NaN];
+  let litros=0, ciclos=0, minB=0; for(let i=1;i<rows.length;i++){ const dl=(rows[i].litros??0)-(rows[i-1].litros??0); if(dl>0) litros+=dl; if(rows[i].bomba&&!rows[i-1].bomba) ciclos++; if(rows[i-1].bomba) minB+=(rows[i].ts-rows[i-1].ts)/6e4; }
+  const tr=(n,a,u)=>`<tr><td>${n}</td><td>${num(a[0])}</td><td>${num(a[1])}</td><td>${num(a[2])}</td><td>${u}</td></tr>`;
+  $('sumTbl').innerHTML = `<tr><th>Variable</th><th>Mín</th><th>Prom</th><th>Máx</th><th></th></tr>${tr('Humedad suelo',st(hs),'%')}${tr('Temperatura',st(ts),'°C')}${tr('Humedad aire',st(hr),'%')}
+  <tr><td>Ciclos de riego</td><td colspan="3">${ciclos}</td><td></td></tr><tr><td>Tiempo de bomba</td><td colspan="3">${num(minB,1)}</td><td>min</td></tr><tr><td>Agua aplicada</td><td colspan="3">${num(litros,2)}</td><td>L</td></tr><tr><td>Registros</td><td colspan="3">${rows.length}</td><td></td></tr>`;
+  const ev = (await getRange('ev', from)).filter(r=>r.dev===devId).slice(-150).reverse();
+  $('log').innerHTML = ev.length ? ev.map(e=>`<li><time>${esc(fmtT(e.ts))}</time><span><span class="tag ${/alarma|bloqueo|rechazo/.test(e.tipo)&&e.tipo!=='alarma_fin'?'w':''}">${esc(e.tipo.replace('_',' '))}</span> ${esc(e.detalle)}</span></li>`).join('') : '<li><span class="muted" style="grid-column:1/-1">Sin eventos en este período.</span></li>';
+}
+async function drawData(){
+  const all = await getRange('tel',0), ev = await getRange('ev',0);
+  $('nRec').textContent=all.length; $('nEv').textContent=ev.length; $('firstTs').textContent = all.length?fmtT(all[0].ts):'—';
+}
+
+/* ---------------- Navegación ---------------- */
+let view='panel';
+function show(v){ view=v; document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('act', s.id==='v-'+v));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('sel', b.dataset.v===v)); refreshViews(); }
+function refreshViews(){ if(view==='panel') drawMini(); if(view==='hist') drawHist(); if(view==='cfg') drawData(); }
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+$('rangeSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ rangeH=+b.dataset.h; $('rangeSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x===b)); drawHist(); });
+const ro = new ResizeObserver(()=>refreshViews()); ro.observe(document.body);
+
+/* ---------------- Comandos ---------------- */
+function send(obj){
+  if(sim){ sim.cmd(obj); return; }
+  if(!client || !client.connected){ $('ctlMsg').textContent='Sin conexión con el equipo.'; return; }
+  client.publish(`riegoiot/${devId}/cmd`, JSON.stringify(obj), {qos:1});
+  $('ctlMsg').textContent='Comando enviado: '+obj.cmd;
+}
+$('mAuto').onclick=()=>send({cmd:'modo',valor:'auto'});
+$('mMan').onclick=()=>send({cmd:'modo',valor:'manual'});
+$('segRiego').oninput=e=>$('segOut').textContent=e.target.value;
+$('bOn').onclick=()=>send({cmd:'bomba',valor:true,seg:+$('segRiego').value});
+$('bOff').onclick=()=>send({cmd:'bomba',valor:false});
+$('btnSil').onclick=()=>send({cmd:'silenciar'});
+const syncU=()=>{ $('uOnOut').textContent=$('uOn').value; $('uOffOut').textContent=$('uOff').value; };
+$('uOn').oninput=syncU; $('uOff').oninput=syncU;
+$('saveU').onclick=()=>{ const on=+$('uOn').value, off=+$('uOff').value; if(off-on<5){ $('ctlMsg').textContent='El umbral de fin debe ser al menos 5 puntos mayor que el de inicio.'; return; } send({cmd:'umbral',on,off}); };
+$('saveCfg').onclick=()=>send({cmd:'config',tMax:+$('tMax').value,tRep:+$('tRep').value,caudal:+$('caudal').value});
+
+/* ---------------- Conexión MQTT ---------------- */
+function stopAll(){ if(client){ try{client.end(true);}catch(e){} client=null; } if(sim){ sim.stop(); sim=null; } $('demoNote').hidden=true; setConn('','Desconectado'); }
+$('btnDis').onclick=stopAll;
+$('btnCon').onclick=()=>{
+  stopAll(); savePrefs(); devId=$('dev').value.trim()||'huerto01'; $('devName').textContent='Equipo '+devId;
+  if(typeof mqtt==='undefined'){ $('conMsg').textContent='No se pudo cargar la librería MQTT. Revise la conexión a internet y recargue.'; return; }
+  setConn('','Conectando…');
+  try{ client = mqtt.connect($('broker').value.trim(), {clientId:'app-'+Math.random().toString(16).slice(2,10), reconnectPeriod:4000, connectTimeout:8000, clean:true}); }
+  catch(e){ $('conMsg').textContent='Error: '+e.message; setConn('off','Error'); return; }
+  client.on('connect',()=>{ setConn('on','En línea'); $('conMsg').textContent='Conectado al broker. Esperando datos del equipo…'; client.subscribe(`riegoiot/${devId}/#`,{qos:1}); });
+  client.on('reconnect',()=>setConn('','Reconectando…'));
+  client.on('offline',()=>setConn('off','Sin conexión'));
+  client.on('error',e=>{ $('conMsg').textContent='Error de conexión: '+(e&&e.message||e)+'. Si abrió la app desde una vista previa que bloquea conexiones externas, use la versión instalada (ver manual).'; });
+  setTimeout(()=>{ if(client && !client.connected) $('conMsg').textContent='No se logra conectar al broker. Verifique la dirección, su internet, o use la versión instalada de la app (las vistas previas pueden bloquear WebSocket).'; },10000);
+  client.on('message',(topic,msg)=>{ const s=msg.toString(); const leaf=topic.split('/').pop();
+    if(leaf==='estado'){ if(s==='offline'){ setConn('off','Equipo fuera de línea'); } else setConn('on','En línea'); return; }
+    let d; try{ d=JSON.parse(s); }catch(e){ return; }
+    if(leaf==='telemetria') onTelemetry(d); else if(leaf==='evento') onEvent(d); });
+};
+
+/* ---------------- Simulador (modo demostración) ---------------- */
+function Simulador(){
+  const st={hs:48,t:22,hr:55,nivel:true,bomba:false,modo:'auto',alarma:0,litros:0,uOn:35,uOff:60,caudal:1.8,manFin:0,reposo:0,tank:100}; let h;
+  const tick=()=>{ const hour=new Date().getHours()+new Date().getMinutes()/60;
+    st.t=+(18+8*Math.sin((hour-9)/24*2*Math.PI)+Math.random()*.6).toFixed(1); st.hr=Math.round(70-1.6*(st.t-18)+Math.random()*3);
+    if(st.bomba){ st.hs=Math.min(95,st.hs+2.6); st.litros+=st.caudal*2/60*4; st.tank-=1.6; } else st.hs=Math.max(5,st.hs-0.35-Math.max(0,st.t-20)*0.03);
+    if(st.tank<15) st.nivel=false; if(st.tank<=0) st.tank=0;
+    const ev=[]; const set=(on,m)=>{ if(on===st.bomba) return; if(on&&!st.nivel){ ev.push({tipo:'bloqueo',detalle:'Riego bloqueado: estanque bajo'}); return; } st.bomba=on; };
+    if(!st.nivel){ set(false); if(st.alarma!==1){ st.alarma=1; ev.push({tipo:'alarma',detalle:'SIN AGUA'}); } }
+    else if(st.modo==='auto'){ if(!st.bomba && Date.now()>st.reposo && st.hs<st.uOn) set(true); else if(st.bomba && st.hs>=st.uOff){ set(false); st.reposo=Date.now()+15000; } }
+    else if(st.bomba && st.manFin && Date.now()>st.manFin){ set(false); st.manFin=0; }
+    ev.forEach(e=>onEvent(e)); onTelemetry({...st, hs:+st.hs.toFixed(1), litros:+st.litros.toFixed(2)});
+  };
+  this.start=()=>{ tick(); h=setInterval(tick,2000); };
+  this.stop=()=>clearInterval(h);
+  this.cmd=o=>{ if(o.cmd==='modo'){ st.modo=o.valor; onEvent({tipo:'modo',detalle:o.valor}); }
+    else if(o.cmd==='bomba'){ if(st.modo!=='manual'){ onEvent({tipo:'rechazo',detalle:'Cambie a modo manual'}); } else if(o.valor && !st.nivel){ onEvent({tipo:'bloqueo',detalle:'Riego bloqueado: estanque bajo'}); } else { st.bomba=!!o.valor; st.manFin=o.valor?Date.now()+(o.seg||60)*1000/4:0; } }
+    else if(o.cmd==='umbral'){ st.uOn=o.on; st.uOff=o.off; onEvent({tipo:'config',detalle:'Umbrales actualizados'}); }
+    else if(o.cmd==='config'){ st.caudal=o.caudal; onEvent({tipo:'config',detalle:'Parametros actualizados'}); }
+    else if(o.cmd==='silenciar'){ st.tank=100; st.nivel=true; st.alarma=0; onEvent({tipo:'alarma_fin',detalle:'Estanque rellenado (simulado)'}); }
+    $('ctlMsg').textContent='Comando aplicado (demostración): '+o.cmd; setTimeout(tick,50); };
+}
+async function seedDemo(){
+  const have = await getRange('tel', Date.now()-26*36e5); if(have.filter(r=>r.dev==='demo').length>50) return;
+  let hs=55,b=false,l=0,rep=0; const now=Date.now(), step=5*6e4;
+  for(let ts=now-24*36e5; ts<now; ts+=step){ const hour=new Date(ts).getHours()+new Date(ts).getMinutes()/60, t=+(18+8*Math.sin((hour-9)/24*2*Math.PI)).toFixed(1);
+    if(b){ hs+=6; l+=1.8*5*0.5; } else hs-=0.25+Math.max(0,t-20)*0.05;
+    const pb=b; if(!b && hs<35 && ts>rep) b=true; else if(b && hs>=60){ b=false; rep=ts+30*6e4; }
+    if(b!==pb) await put('ev',{ts,dev:'demo',tipo:b?'riego_inicio':'riego_fin',detalle:b?'Humedad bajo umbral (simulado)':'Humedad objetivo alcanzada (simulado)'});
+    await put('tel',{ts,dev:'demo',hs:+hs.toFixed(1),t,hr:Math.round(70-1.6*(t-18)),nivel:true,bomba:b,modo:'auto',alarma:0,litros:+l.toFixed(2),uOn:35,uOff:60}); }
+}
+$('btnDemo').onclick=async()=>{ stopAll(); devId='demo'; $('devName').textContent='Equipo de demostración'; $('demoNote').hidden=false; setConn('on','Demostración');
+  await seedDemo(); sim=new Simulador(); sim.start(); show('panel'); };
+
+/* ---------------- Exportación ---------------- */
+async function buildCsv(){ const rows=await getRange('tel',0);
+  return 'fecha_hora,equipo,humedad_suelo_pct,temperatura_c,humedad_aire_pct,estanque_ok,bomba,modo,alarma,litros_dia\n' +
+    rows.map(r=>[new Date(r.ts).toISOString(),r.dev,r.hs??'',r.t??'',r.hr??'',r.nivel?1:0,r.bomba?1:0,r.modo,r.alarma,r.litros??''].join(',')).join('\n'); }
+$('btnCsv').onclick=async()=>{ const csv=await buildCsv(); try{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='riego_iot_'+new Date().toISOString().slice(0,10)+'.csv'; document.body.appendChild(a); a.click(); a.remove(); $('dataMsg').textContent='Archivo CSV generado. Si su navegador no lo descargó, use Copiar CSV.'; }catch(e){ $('dataMsg').textContent='La descarga no está disponible aquí; use Copiar CSV.'; } };
+$('btnCopy').onclick=async()=>{ const csv=await buildCsv(); const box=$('csvBox'); box.hidden=false; box.value=csv;
+  try{ await navigator.clipboard.writeText(csv); $('dataMsg').textContent='CSV copiado al portapapeles.'; }catch(e){ box.select(); $('dataMsg').textContent='Seleccione el texto del recuadro y cópielo.'; } };
+let armed=false;
+$('btnClear').onclick=async()=>{ if(!armed){ armed=true; $('btnClear').textContent='Confirmar borrado'; setTimeout(()=>{armed=false;$('btnClear').textContent='Borrar datos';},4000); return; }
+  armed=false; $('btnClear').textContent='Borrar datos'; await clearAll(); $('dataMsg').textContent='Datos borrados.'; refreshViews(); };
+
+/* ---------------- Inicio ---------------- */
+$('goCfg').onclick=()=>show('cfg'); $('goDemo').onclick=()=>$('btnDemo').click();
+drawSoil(null,35,60,false,true);
+openDb().then(()=>{ refreshViews(); if(location.hash==='#demo' || prefs.autoDemo) $('btnDemo').click(); });
+try{ if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){}
+}
+</script>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js';document.body.appendChild(s)"></script>
+</body>
+</html>
